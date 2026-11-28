@@ -241,3 +241,13 @@ Registro append-only de todas las operaciones de ingesta, consulta consolidada y
   * Página compilada en la Wiki: [[Alianza_OdiseIA_y_Plan_MyPublicInbox]].
   * Borrador `.eml` listo para enviar: `drafts/propuesta_richard_benjamins_odiseia.eml`.
   * Actualizadas: [[ICE_Iniciativa_Ciudadana_Europea]], [[index]].
+
+
+## [2026-11-28] fix & deploy | Recuperación de los dos Prometeos (RAG v3.1) y Rotación Segura de Clave Gemini
+- **Diagnóstico del incidente:**
+  * El servicio backend `askPrometeo` (Cloud Functions v2 / Cloud Run en `free-deft-work`, `us-central1`) devolvía **HTTP 500** debido a que la clave Gemini heredada en el proyecto `gen-lang-client-0794706181` arrojaba `402/429 Your prepayment credits are depleted` tras el incidente de exfiltración previo (y las claves antiguas de `free-deft-work` y `gen-lang-client-0503253222` estaban revocadas por filtración o cuenta de servicio deshabilitada).
+  * Adicionalmente, se detectó un desacople de contrato en el segundo Prometeo (la consola de `/6abril/` en `public/js/6abril-i18n.js` enviaba el parámetro `query` y `lang`, mientras que `askPrometeo` v3.0 solo aceptaba `question`, causando HTTP 400 y caída constante al archivo estático).
+- **Remediación aplicada:**
+  * **Rotación y Blindaje de Clave API:** Creación de una nueva clave dedicada (`Prometeo Anticitera RAG`) en el proyecto `gen-lang-client-0003735263` (**capa gratuita / `billingEnabled: false`** — riesgo cero de facturación) restringida exclusivamente al servicio `generativelanguage.googleapis.com`.
+  * **Actualización Backend a v3.1 (`forge/src/prometeo/functions/main.py`):** Compatibilidad dual para parámetros `question` (widget global `prometeo.js`) y `query` + `lang` (consola multilingüe `/6abril/`), actualización del anclaje documental (`odisea.deft.work`, Gaceta VI, Comunicado VII) y cadena de modelos de baja latencia (`gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `gemini-3.5-flash` → `gemini-3.8-flash`).
+  * **Despliegue y Verificación E2E:** Publicada revisión `askprometeo-00009-qed` con 100 % del tráfico; ambos frontends verificados con respuesta **HTTP 200 OK** en ~3,8–4,1 s.
