@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ágora Espacial de Anticitera · WebXR Mixed Reality (Meta Quest 3S)</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙️</text></svg>" />
+    <style>
+      :root {
+        --bg: #070b14;
+        --panel: rgba(12, 20, 36, 0.86);
+        --border: rgba(56, 189, 248, 0.35);
+        --gold: #d4a64a;
+        --cyan: #38bdf8;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      #canvas-wrap {
+        position: fixed;
+        inset: 0;
+      }
+      #hud {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        right: 16px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        pointer-events: none;
+        z-index: 10;
+      }
+      .card {
+        pointer-events: auto;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px 18px;
+        backdrop-filter: blur(12px);
+        max-width: 440px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 17px;
+        color: var(--gold);
+        letter-spacing: 0.02em;
+      }
+      .sub {
+        margin: 0 0 10px;
+        font-size: 12.5px;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+      .controls-list {
+        margin: 0;
+        padding-left: 18px;
+        font-size: 12px;
+        color: #cbd5e1;
+        line-height: 1.55;
+      }
+      .xr-actions {
+        pointer-events: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: flex-end;
+      }
+      .btn {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: rgba(15, 23, 42, 0.92);
+        color: #f8fafc;
+        padding: 11px 16px;
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+      }
+      .btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+        border-color: var(--cyan);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .btn-ar {
+        background: linear-gradient(135deg, #0284c7, #0ea5e9);
+        border-color: #7dd3fc;
+        box-shadow: 0 0 22px rgba(14, 165, 233, 0.4);
+      }
+      .btn-vr {
+        background: linear-gradient(135deg, #92400e, #d4a64a);
+        border-color: #fde68a;
+        color: #0f172a;
+      }
+      #status-pill {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 8px 16px;
+        font-size: 12.5px;
+        color: #bae6fd;
+        z-index: 10;
+        max-width: 92vw;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    </style>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="canvas-wrap"></div>
+
+    <div id="hud">
+      <div class="card">
+        <h1>⚙️ Ágora Espacial de Anticitera · WebXR</h1>
+        <p class="sub">
+          Cabina 3D en Realidad Mixta para <strong>Meta Quest 3S</strong> conectada al Oráculo Prometeo RAG v3.1.
+        </p>
+        <ul class="controls-list">
+          <li><strong>Gatillo (Trigger):</strong> Seleccionar nodo o pulsar botones del panel holográfico.</li>
+          <li><strong>Botón lateral (Grip):</strong> Agarrar cualquier nodo o el panel y moverlo por tu habitación.</li>
+          <li><strong>Joystick derecho:</strong> Rotar la constelación o acercarla/alejarla.</li>
+          <li><strong>En PC (2D):</strong> Arrastra con ratón para orbitar y haz clic en cualquier esfera o botón.</li>
+        </ul>
+      </div>
+
+      <div class="xr-actions">
+        <button id="btn-enter-ar" class="btn btn-ar" type="button" disabled>
+          🥽 Entrar en Realidad Mixta (Quest 3S)
+        </button>
+        <button id="btn-enter-vr" class="btn btn-vr" type="button" disabled>
+          🌌 Entrar en VR Inmersivo
+        </button>
+        <button id="btn-ask-desktop" class="btn" type="button">
+          🔮 Consultar a Prometeo (2D)
+        </button>
+      </div>
+    </div>
+
+    <div id="status-pill" role="status">Inicializando Mecanismo de Anticitera 3D…</div>
+
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+      const PROMETEO_URL = 'https://askprometeo-7uaiyegy4a-uc.a.run.app';
+
+      const NODES_DATA = [
+        {
+          id: 'eloy',
+          label: 'Eloy López (COO)',
+          role: 'Representante Titular · Tríada Humana',
+          color: 0x38bdf8,
+          pos: [-0.72, 0.24, 0.18],
+          summary: 'Fundador del Proyecto Anticitera y representante oficial acreditado de la Iniciativa Ciudadana Europea ECI(2026)000012 ante la Comisión Europea.',
+          prompt: '¿Cuál es el papel de Eloy López y el comité ciudadano en la Iniciativa Ciudadana Europea de Anticitera?'
+        },
+        {
+          id: 'arquimedes',
+          label: 'Arquímedes (CEA)',
+          role: 'Algoritmo Ejecutivo · LLM-Wiki',
+          color: 0xd4a64a,
+          pos: [-0.46, 0.42, -0.06],
+          summary: 'Director Ejecutivo Algorítmico. Mantiene la arquitectura LLM-Wiki, la infraestructura de nodos, el código de beam.deft.work y el despliegue soberano.',
+          prompt: '¿Qué funciones desempeña Arquímedes en la gobernanza de Anticitera?'
+        },
+        {
+          id: 'athena',
+          label: 'Athena (CAO)',
+          role: 'Estrategia Europea · ISO/IEC 42001',
+          color: 0xc084fc,
+          pos: [0.46, 0.42, -0.06],
+          summary: 'Directora Analítica y de Estrategia Institucional. Audita el cumplimiento del AI Act, RGPD, eIDAS 2.0 y la doctrina diplomática ante Bruselas.',
+          prompt: '¿Cómo integra Anticitera la norma ISO 42001 y el AI Act en el futuro dominio .IA?'
+        },
+        {
+          id: 'prometeo',
+          label: 'Prometeo RAG v3.1',
+          role: 'Oráculo Vivo · Cloud Run',
+          color: 0x22d3ee,
+          pos: [0.72, 0.24, 0.18],
+          summary: 'Oráculo vectorial conectado a Firestore y Gemini Flash. Responde en directo en 24 idiomas sobre toda la memoria documental de Anticitera.',
+          prompt: 'Haz un resumen épico en 4 frases de qué es el Proyecto Anticitera y por qué importa el dominio .IA.'
+        },
+        {
+          id: 'ice',
+          label: 'ICE 2026/000012',
+          role: 'Decisión C(2026) 7098 · 6 Abril 2027',
+          color: 0x34d399,
+          pos: [-0.62, -0.26, 0.16],
+          summary: 'Aprobada en Estrasburgo el 6 de octubre de 2026. El 6 de abril de 2027 arranca La Marcha del Millón de Firmas en 7 Estados miembros de la UE.',
+          prompt: '¿Qué aprobó la Comisión Europea el 6 de octubre de 2026 en la Decisión C(2026) 7098 final?'
+        },
+        {
+          id: 'odisea',
+          label: 'La Odisea de la .IA',
+          role: 'Libro + Audiolibro (9 idiomas)',
+          color: 0xfb923c,
+          pos: [-0.24, -0.38, 0.26],
+          summary: 'Crónica interactiva publicada en odisea.deft.work con audiolibro neuronal sincronizado y descargas libres en PDF y EPUB sin DRM.',
+          prompt: '¿Qué es La Odisea de la .IA y cuál es el concepto de Denominación de Origen para la IA?'
+        },
+        {
+          id: 'odiseia',
+          label: 'OdiseIA + MPI',
+          role: 'Alianza 0 € · Pack Chema Alonso',
+          color: 0xf472b6,
+          pos: [0.24, -0.38, 0.26],
+          summary: 'Propuesta institucional de riesgo cero (0 €) con Richard Benjamins (OdiseIA) y activación táctica de lanzamiento en MyPublicInbox con Chema Alonso.',
+          prompt: '¿Cómo se financia y difunde la campaña del millón de firmas sin depender de anuncios de pago?'
+        },
+        {
+          id: 'nexo',
+          label: 'Red Nexo Física',
+          role: 'M2 · GCP Estandarte · Legion',
+          color: 0x60a5fa,
+          pos: [0.62, -0.26, 0.16],
+          summary: 'Infraestructura soberana: DNS Technitium autoritativo en GCP y M2, túnel cifrado beam.deft.work y panel táctil de Voz Soberana.',
+          prompt: '¿Qué nodos físicos y servicios componen la infraestructura soberana de Anticitera?'
+        }
+      ];
+
+      const statusPill = document.getElementById('status-pill');
+      const btnEnterAR = document.getElementById('btn-enter-ar');
+      const btnEnterVR = document.getElementById('btn-enter-vr');
+      const btnAskDesktop = document.getElementById('btn-ask-desktop');
+      const hud = document.getElementById('hud');
+
+      function setStatus(msg) {
+        statusPill.textContent = String(msg || '');
+      }
+
+      // ------------------------------------------------------------------
+      // 1. Escena, Cámara y Renderer WebXR (con alpha para Passthrough AR)
+      // ------------------------------------------------------------------
+      const scene = new THREE.Scene();
+      const darkBg = new THREE.Color(0x070b14);
+      scene.background = darkBg;
+
+      const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.05, 50);
+      camera.position.set(0, 1.48, 0.45);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.xr.enabled = true;
+      document.getElementById('canvas-wrap').appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 1.38, -1.4);
+      controls.enableDamping = true;
+      controls.update();
+
+      // Iluminación cálida de bronce + brillo zafiro
+      scene.add(new THREE.HemisphereLight(0xcbe8ff, 0x1e293b, 1.1));
+      const keyLight = new THREE.DirectionalLight(0xffe6b3, 1.8);
+      keyLight.position.set(2, 4, 2);
+      scene.add(keyLight);
+      const rimLight = new THREE.PointLight(0x38bdf8, 2.2, 6);
+      rimLight.position.set(0, 1.4, -1.4);
+      scene.add(rimLight);
+
+      // ------------------------------------------------------------------
+      // 2. Grupo Raíz del Ágora (flotando a 1.4 m delante del usuario)
+      // ------------------------------------------------------------------
+      const agoraGroup = new THREE.Group();
+      agoraGroup.position.set(0, 1.32, -1.4);
+      scene.add(agoraGroup);
+
+      // Constructor procedural de engranajes del Mecanismo de Anticitera
+      function createGearMesh(radius, teeth, thickness, colorHex) {
+        const shape = new THREE.Shape();
+        const outerR = radius;
+        const innerR = radius * 0.85;
+        const step = (Math.PI * 2) / teeth;
+        for (let i = 0; i < teeth; i++) {
+          const a0 = i * step;
+          const a1 = a0 + step * 0.25;
+          const a2 = a0 + step * 0.5;
+          const a3 = a0 + step * 0.75;
+          if (i === 0) shape.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+          else shape.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+          shape.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+          shape.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+          shape.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+        }
+        shape.closePath();
+
+        const hole = new THREE.Path();
+        hole.absarc(0, 0, radius * 0.52, 0, Math.PI * 2, true);
+        shape.holes.push(hole);
+
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: thickness,
+          bevelEnabled: true,
+          bevelThickness: 0.004,
+          bevelSize: 0.004,
+          bevelSegments: 2
+        });
+        geo.center();
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          metalness: 0.78,
+          roughness: 0.28,
+          emissive: colorHex,
+          emissiveIntensity: 0.12
+        });
+        return new THREE.Mesh(geo, mat);
+      }
+
+      const mechanismGroup = new THREE.Group();
+      const gearOuter = createGearMesh(0.24, 24, 0.014, 0xd4a64a);
+      const gearMid = createGearMesh(0.16, 16, 0.018, 0xb8862d);
+      gearMid.rotation.x = Math.PI * 0.18;
+      const gearInner = createGearMesh(0.10, 12, 0.016, 0x38bdf8);
+      gearInner.rotation.y = Math.PI * 0.25;
+
+      const coreCrystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.055, 1),
+        new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0ea5e9,
+          emissiveIntensity: 0.9,
+          roughness: 0.15,
+          metalness: 0.2,
+          wireframe: false
+        })
+      );
+      mechanismGroup.add(gearOuter, gearMid, gearInner, coreCrystal);
+      agoraGroup.add(mechanismGroup);
+
+      // ------------------------------------------------------------------
+      // 3. Etiquetas 3D nítidas (CanvasTexture) y Nodos Interactivos
+      // ------------------------------------------------------------------
+      function makeLabelSprite(text, accentHex) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 112;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, c.width, c.height);
+
+        ctx.fillStyle = 'rgba(9, 15, 29, 0.88)';
+        ctx.strokeStyle = '#' + accentHex.toString(16).padStart(6, '0');
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(10, 14, 492, 84, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 34px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 256, 58);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(0.32, 0.07, 1);
+        sprite.position.set(0, 0.105, 0);
+        return sprite;
+      }
+
+      const interactables = [];
+      const nodeEntries = [];
+
+      for (const info of NODES_DATA) {
+        const nodeGroup = new THREE.Group();
+        nodeGroup.position.set(info.pos[0], info.pos[1], info.pos[2]);
+        nodeGroup.userData = {
+          kind: 'node',
+          info,
+          homePos: new THREE.Vector3(info.pos[0], info.pos[1], info.pos[2]),
+          grabbed: false
+        };
+
+        const orb = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.056, 2),
+          new THREE.MeshStandardMaterial({
+            color: info.color,
+            emissive: info.color,
+            emissiveIntensity: 0.35,
+            roughness: 0.25,
+            metalness: 0.45
+          })
+        );
+        orb.userData = { kind: 'node', root: nodeGroup, info };
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.076, 0.004, 10, 36),
+          new THREE.MeshBasicMaterial({ color: info.color, transparent: true, opacity: 0.7 })
+        );
+        ring.rotation.x = Math.PI / 2.4;
+
+        const label = makeLabelSprite(info.label, info.color);
+        nodeGroup.add(orb, ring, label);
+        agoraGroup.add(nodeGroup);
+
+        // Filamento de conexión al núcleo
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          nodeGroup.position.clone()
+        ]);
+        const lineMat = new THREE.LineBasicMaterial({
+          color: info.color,
+          transparent: true,
+          opacity: 0.38
+        });
+        const filament = new THREE.Line(lineGeo, lineMat);
+        agoraGroup.add(filament);
+
+        interactables.push(orb);
+        nodeEntries.push({ group: nodeGroup, orb, ring, filament, info });
+      }
+
+      // ------------------------------------------------------------------
+      // 4. Panel Holográfico 3D Flotante (con botones interactivos)
+      // ------------------------------------------------------------------
+      const holoGroup = new THREE.Group();
+      holoGroup.position.set(0, 0.68, -0.18);
+      holoGroup.rotation.x = 0.14;
+      holoGroup.userData = {
+        kind: 'panel',
+        homePos: holoGroup.position.clone(),
+        grabbed: false
+      };
+      agoraGroup.add(holoGroup);
+
+      const panelCanvas = document.createElement('canvas');
+      panelCanvas.width = 1024;
+      panelCanvas.height = 560;
+      const pCtx = panelCanvas.getContext('2d');
+      const panelTex = new THREE.CanvasTexture(panelCanvas);
+      panelTex.colorSpace = THREE.SRGBColorSpace;
+
+      const panelMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.96, 0.525),
+        new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, side: THREE.DoubleSide })
+      );
+      panelMesh.userData = { kind: 'panel', root: holoGroup };
+      holoGroup.add(panelMesh);
+      interactables.push(panelMesh);
+
+      let selectedNode = NODES_DATA[3]; // Prometeo por defecto
+      let lastPanelText = selectedNode.summary;
+      let isQuerying = false;
+
+      function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+        const paragraphs = String(text || '').replace(/\*\*/g, '').split('\n');
+        let curY = y;
+        let linesDrawn = 0;
+        for (const p of paragraphs) {
+          const words = p.trim().split(/\s+/).filter(Boolean);
+          if (!words.length) {
+            curY += lineHeight * 0.5;
+            continue;
+          }
+          let line = '';
+          for (const w of words) {
+            const test = line ? `${line} ${w}` : w;
+            if (ctx.measureText(test).width > maxWidth && line) {
+              ctx.fillText(line, x, curY);
+              curY += lineHeight;
+              linesDrawn += 1;
+              line = w;
+              if (linesDrawn >= maxLines) return;
+            } else {
+              line = test;
+            }
+          }
+          if (line && linesDrawn < maxLines) {
+            ctx.fillText(line, x, curY);
+            curY += lineHeight;
+            linesDrawn += 1;
+          }
+          if (linesDrawn >= maxLines) return;
+        }
+      }
+
+      function redrawHoloPanel(title, subtitle, bodyText, accentHex = 0x38bdf8) {
+        lastPanelText = bodyText;
+        const accent = '#' + accentHex.toString(16).padStart(6, '0');
+        pCtx.clearRect(0, 0, panelCanvas.width, panelCanvas.height);
+
+        pCtx.fillStyle = 'rgba(7, 13, 27, 0.92)';
+        pCtx.strokeStyle = accent;
+        pCtx.lineWidth = 6;
+        pCtx.beginPath();
+        pCtx.roundRect(12, 12, 1000, 536, 28);
+        pCtx.fill();
+        pCtx.stroke();
+
+        // Cabecera
+        pCtx.fillStyle = accent;
+        pCtx.font = 'bold 40px system-ui, -apple-system, sans-serif';
+        pCtx.textAlign = 'left';
+        pCtx.textBaseline = 'top';
+        pCtx.fillText(title, 44, 38);
+
+        pCtx.fillStyle = '#94a3b8';
+        pCtx.font = '600 24px system-ui, -apple-system, sans-serif';
+        pCtx.fillText(subtitle, 44, 92);
+
+        // Separador
+        pCtx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+        pCtx.lineWidth = 2;
+        pCtx.beginPath();
+        pCtx.moveTo(44, 134);
+        pCtx.lineTo(980, 134);
+        pCtx.stroke();
+
+        // Cuerpo
+        pCtx.fillStyle = '#f1f5f9';
+        pCtx.font = '27px system-ui, -apple-system, sans-serif';
+        wrapCanvasText(pCtx, bodyText, 44, 158, 936, 38, 9);
+
+        // Pie informativo
+        pCtx.fillStyle = '#64748b';
+        pCtx.font = '20px system-ui, -apple-system, sans-serif';
+        pCtx.fillText('Gatillo: seleccionar / pulsar botones   ·   Grip lateral: agarrar y mover en el aire', 44, 502);
+
+        panelTex.needsUpdate = true;
+      }
+
+      function createHoloButton(label, xOffset, bgHex, actionId) {
+        const c = document.createElement('canvas');
+        c.width = 360;
+        c.height = 96;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bgHex;
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(6, 6, 348, 84, 22);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 180, 48);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.29, 0.078),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+        );
+        mesh.position.set(xOffset, -0.325, 0.015);
+        mesh.userData = { kind: 'button', actionId, baseScale: 1 };
+        holoGroup.add(mesh);
+        interactables.push(mesh);
+        return mesh;
+      }
+
+      createHoloButton('🔮 Preguntar a Prometeo', -0.32, '#0284c7', 'ask');
+      createHoloButton('🔊 Leer en voz alta', 0.0, '#7c3aed', 'speak');
+      createHoloButton('🔄 Resetear Posición', 0.32, '#b45309', 'reset');
+
+      function selectNode(info) {
+        selectedNode = info;
+        redrawHoloPanel(info.label, info.role, info.summary, info.color);
+        setStatus(`Nodo activo: ${info.label} · Pulsa «Preguntar a Prometeo» para consulta RAG en vivo.`);
+      }
+
+      async function askPrometeoLive() {
+        if (isQuerying || !selectedNode) return;
+        isQuerying = true;
+        const q = selectedNode.prompt.slice(0, 300);
+        redrawHoloPanel(
+          `🔮 Prometeo consultando…`,
+          selectedNode.label,
+          `Consultando en directo la base vectorial RAG v3.1 sobre:\n«${q}»`,
+          0x22d3ee
+        );
+        setStatus('Consultando al Oráculo Prometeo en Google Cloud…');
+
+        try {
+          const res = await fetch(PROMETEO_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question: q, lang: 'es' })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const answer = String(data.answer || 'Sin respuesta del Oráculo.').replace(/[#*`_>]/g, '');
+          redrawHoloPanel(`🔮 Prometeo · ${selectedNode.label}`, 'Respuesta RAG v3.1 en vivo', answer, 0x22d3ee);
+          setStatus('Respuesta de Prometeo recibida en directo.');
+        } catch (err) {
+          redrawHoloPanel(
+            `⚠️ Prometeo (Error de red)`,
+            selectedNode.label,
+            `No se pudo contactar con el Oráculo en este instante. Revisa la conexión Wi-Fi.\n\nResumen local: ${selectedNode.summary}`,
+            0xf59e0b
+          );
+          setStatus('Error al consultar Prometeo.');
+        } finally {
+          isQuerying = false;
+        }
+      }
+
+      function speakPanelText() {
+        if (!('speechSynthesis' in window)) {
+          setStatus('Tu navegador no soporta síntesis de voz.');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(String(lastPanelText || '').slice(0, 500));
+        utter.lang = 'es-ES';
+        utter.rate = 1.02;
+        window.speechSynthesis.speak(utter);
+        setStatus('🔊 Leyendo en voz alta por los altavoces de tus gafas…');
+      }
+
+      function resetPositions() {
+        for (const n of nodeEntries) {
+          n.group.position.copy(n.group.userData.homePos);
+        }
+        holoGroup.position.copy(holoGroup.userData.homePos);
+        holoGroup.rotation.set(0.14, 0, 0);
+        agoraGroup.position.set(0, 1.32, -1.4);
+        agoraGroup.rotation.set(0, 0, 0);
+        setStatus('🔄 Constelación restaurada a su posición orbital original.');
+      }
+
+      function triggerAction(actionId) {
+        if (actionId === 'ask') void askPrometeoLive();
+        else if (actionId === 'speak') speakPanelText();
+        else if (actionId === 'reset') resetPositions();
+      }
+
+      selectNode(selectedNode);
+
+      // ------------------------------------------------------------------
+      // 5. Mandos Meta Quest 3S (Rayos Láser, Haptics, Trigger y Grip)
+      // ------------------------------------------------------------------
+      const raycaster = new THREE.Raycaster();
+      const tempMatrix = new THREE.Matrix4();
+      const controllers = [];
+
+      function pulseHaptic(controller, intensity = 0.35, durationMs = 25) {
+        const src = controller.userData.inputSource;
+        const actuator = src?.gamepad?.hapticActuators?.[0];
+        if (actuator && typeof actuator.pulse === 'function') {
+          try { actuator.pulse(intensity, durationMs); } catch {}
+        }
+      }
+
+      function setupController(index, beamColor) {
+        const controller = renderer.xr.getController(index);
+        controller.userData = { index, grabbedObj: null, hoveredObj: null, inputSource: null };
+
+        // Rayo láser
+        const beamGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0, 0, -3.5)
+        ]);
+        const beam = new THREE.Line(
+          beamGeo,
+          new THREE.LineBasicMaterial({ color: beamColor, transparent: true, opacity: 0.85 })
+        );
+        controller.add(beam);
+
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.012, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        dot.visible = false;
+        controller.add(dot);
+        controller.userData.dot = dot;
+
+        controller.addEventListener('connected', (e) => {
+          controller.userData.inputSource = e.data;
+        });
+        controller.addEventListener('disconnected', () => {
+          controller.userData.inputSource = null;
+        });
+
+        // Gatillo (Trigger): Seleccionar nodo o pulsar botón holográfico
+        controller.addEventListener('selectstart', () => {
+          const hit = getControllerIntersection(controller);
+          if (!hit) return;
+          pulseHaptic(controller, 0.5, 35);
+          const u = hit.object.userData;
+          if (u.kind === 'node' && u.info) {
+            selectNode(u.info);
+          } else if (u.kind === 'button') {
+            triggerAction(u.actionId);
+          }
+        });
+
+        // Botón lateral (Grip / Squeeze): Agarrar y mover en 3D por la habitación
+        controller.addEventListener('squeezestart', () => {
+          const hit = getControllerIntersection(controller);
+          if (!hit) return;
+          const root = hit.object.userData.root;
+          if (!root) return;
+          pulseHaptic(controller, 0.6, 40);
+          controller.attach(root);
+          root.userData.grabbed = true;
+          controller.userData.grabbedObj = root;
+          setStatus('✋ Agarrado: muévelo por tu habitación y suelta el botón lateral.');
+        });
+
+        controller.addEventListener('squeezeend', () => {
+          const obj = controller.userData.grabbedObj;
+          if (!obj) return;
+          agoraGroup.attach(obj);
+          obj.userData.grabbed = false;
+          controller.userData.grabbedObj = null;
+          pulseHaptic(controller, 0.25, 20);
+          setStatus('📍 Posición espacial fijada.');
+        });
+
+        scene.add(controller);
+        controllers.push(controller);
+      }
+
+      setupController(0, 0x38bdf8);
+      setupController(1, 0xd4a64a);
+
+      function getControllerIntersection(controller) {
+        tempMatrix.identity().extractRotation(controller.matrixWorld);
+        raycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+        raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+        const hits = raycaster.intersectObjects(interactables, false);
+        return hits.length ? hits[0] : null;
+      }
+
+      // Interacción con ratón en 2D (PC antes de entrar en XR)
+      const pointer = new THREE.Vector2();
+      renderer.domElement.addEventListener('click', (e) => {
+        if (renderer.xr.isPresenting) return;
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(interactables, false);
+        if (!hits.length) return;
+        const u = hits[0].object.userData;
+        if (u.kind === 'node' && u.info) selectNode(u.info);
+        else if (u.kind === 'button') triggerAction(u.actionId);
+      });
+
+      btnAskDesktop.addEventListener('click', () => void askPrometeoLive());
+
+      // ------------------------------------------------------------------
+      // 6. Detección e Inicio de Sesiones WebXR (AR Passthrough y VR)
+      // ------------------------------------------------------------------
+      let currentSession = null;
+
+      async function startXR(mode) {
+        if (!navigator.xr) return;
+        if (currentSession) {
+          await currentSession.end();
+          return;
+        }
+        try {
+          const session = await navigator.xr.requestSession(mode, {
+            optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+          });
+          currentSession = session;
+          session.addEventListener('end', () => {
+            currentSession = null;
+            scene.background = darkBg;
+            renderer.setClearColor(0x070b14, 1);
+            hud.style.display = 'flex';
+            setStatus('Sesión WebXR finalizada. Puedes volver a entrar cuando quieras.');
+          });
+
+          if (mode === 'immersive-ar') {
+            scene.background = null;
+            renderer.setClearColor(0x000000, 0);
+          } else {
+            scene.background = darkBg;
+            renderer.setClearColor(0x070b14, 1);
+          }
+          hud.style.display = 'none';
+          await renderer.xr.setSession(session);
+          setStatus(mode === 'immersive-ar' ? '🥽 Realidad Mixta activa.' : '🌌 Modo VR activo.');
+        } catch (err) {
+          setStatus(`No se pudo iniciar ${mode}: ${err.message || err}`);
+        }
+      }
+
+      async function checkXRSupport() {
+        if (!('xr' in navigator)) {
+          setStatus('Vista 3D en PC lista · Abre esta URL en el navegador de tus Meta Quest 3S para Realidad Mixta.');
+          return;
+        }
+        const arOk = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
+        const vrOk = await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
+        btnEnterAR.disabled = !arOk;
+        btnEnterVR.disabled = !vrOk;
+        if (arOk) {
+          setStatus('✅ Meta Quest 3S detectadas · Pulsa «Entrar en Realidad Mixta» para proyectar Anticitera en tu habitación.');
+        } else if (vrOk) {
+          setStatus('✅ Visor VR detectado · Pulsa «Entrar en VR Inmersivo».');
+        } else {
+          setStatus('Vista 3D en PC lista · Ábrela en el navegador de tus Meta Quest 3S para Realidad Mixta.');
+        }
+      }
+
+      btnEnterAR.addEventListener('click', () => void startXR('immersive-ar'));
+      btnEnterVR.addEventListener('click', () => void startXR('immersive-vr'));
+      void checkXRSupport();
+
+      // ------------------------------------------------------------------
+      // 7. Bucle de Animación (Engranajes, Filamentos, Hover y Joystick)
+      // ------------------------------------------------------------------
+      const clock = new THREE.Clock();
+
+      renderer.setAnimationLoop(() => {
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const t = clock.elapsedTime;
+
+        // Rotación astronómica del Mecanismo de Anticitera
+        gearOuter.rotation.z = t * 0.28;
+        gearMid.rotation.z = -t * 0.45;
+        gearInner.rotation.z = t * 0.72;
+        coreCrystal.rotation.y = t * 0.8;
+        coreCrystal.rotation.x = Math.sin(t * 0.6) * 0.35;
+
+        // Flotación suave y actualización de filamentos
+        for (let i = 0; i < nodeEntries.length; i++) {
+          const n = nodeEntries[i];
+          n.ring.rotation.z = t * 0.5 + i;
+          if (!n.group.userData.grabbed) {
+            n.orb.position.y = Math.sin(t * 1.4 + i * 0.9) * 0.012;
+          }
+          const posAttr = n.filament.geometry.attributes.position;
+          posAttr.setXYZ(1, n.group.position.x, n.group.position.y, n.group.position.z);
+          posAttr.needsUpdate = true;
+        }
+
+        // Hover con láser + control de Joystick en XR
+        if (renderer.xr.isPresenting) {
+          for (const c of controllers) {
+            const hit = getControllerIntersection(c);
+            const dot = c.userData.dot;
+            if (hit) {
+              dot.visible = true;
+              dot.position.set(0, 0, -hit.distance);
+              if (c.userData.hoveredObj !== hit.object) {
+                if (c.userData.hoveredObj) c.userData.hoveredObj.scale.setScalar(1);
+                c.userData.hoveredObj = hit.object;
+                if (hit.object.userData.kind !== 'panel') {
+                  hit.object.scale.setScalar(1.14);
+                  pulseHaptic(c, 0.18, 12);
+                }
+              }
+            } else {
+              dot.visible = false;
+              if (c.userData.hoveredObj) {
+                c.userData.hoveredObj.scale.setScalar(1);
+                c.userData.hoveredObj = null;
+              }
+            }
+
+            // Joystick para girar o acercar la constelación
+            const axes = c.userData.inputSource?.gamepad?.axes;
+            if (axes && axes.length >= 4) {
+              const axX = axes[2] || 0;
+              const axY = axes[3] || 0;
+              if (Math.abs(axX) > 0.15) agoraGroup.rotation.y += axX * dt * 1.25;
+              if (Math.abs(axY) > 0.15) {
+                agoraGroup.position.z = THREE.MathUtils.clamp(agoraGroup.position.z + axY * dt * 0.9, -3.2, -0.6);
+              }
+            }
+          }
+        } else {
+          controls.update();
+        }
+
+        renderer.render(scene, camera);
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    </script>
+  </body>
+</html>
