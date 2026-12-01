@@ -12,6 +12,7 @@ Catálogo vivo y estructurado de la base de conocimiento continua de Anticitera.
 | [[ISO_42001_SGIA]] | Sistema de Gestión de Inteligencia Artificial de Anticitera, alcance, cláusulas 4-6 y primacía del español. | `agora/SGIA_ISO42001_Marco_Inicial.md` |
 | [[Entidad_Legal_Asociacion]] | Personalidad jurídica sin ánimo de lucro de ámbito nacional para Anticitera; comparativa vs. Fundación, NIF y gobernanza. | `docs/Diagnostico_Juridico_Asociacion.md` |
 | [[ICE_Iniciativa_Ciudadana_Europea]] | Iniciativa democrática de la UE para el reconocimiento soberano de la cultura `.ia`, ética algorítmica y estandarización técnica. | `acropolis/strategy/PLAN_ESTRATEGICO.md`, `raw/Email_Chema_Alonso_Validacion_ICE_20261007.md` |
+| [[Programa_Embajadores]] | Red de embajadores públicos de Anticitera, normas de consentimiento y registro (nº 1: Ibrahim Moussa, Chad, a título personal). | Correo de Ibrahim Moussa (2026-12), `anticitera.deft.work/_data/embajadores.json` |
 
 ---
 

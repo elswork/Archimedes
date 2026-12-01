@@ -283,3 +283,8 @@ Registro append-only de todas las operaciones de ingesta, consulta consolidada y
 - Referencias visuales: `docs/assets/retrato_alianza_final.png`, `Athena.png`, `ArquimedesCasual.jpeg`, `IMG-20260103-WA0007.jpg`.
 - Técnica: cuerpos continuos con modificador Skin + Subdivision, cabezas esculpidas por código, rasgos proyectados por raycast, pelo/barba como capas con contorno suavizado; rapado de Eloy como máscara de material.
 - Sustituye a la versión anterior (`triada_antikythera.blend`, primitivas ensambladas), que se conserva sin cambios.
+
+## [2026-12-01] feature | Página de Embajadores en `anticitera.deft.work/embajadores/` y alta del primer embajador
+- Nueva página `content/embajadores.njk` con carrusel rotatorio (desactivable y con navegación manual), alimentada por `_data/embajadores.json`.
+- Alta del embajador nº 1: **Ibrahim Moussa** (Yamena, Chad), *a título personal*, sin logotipos de la Internet Society ni de ISOC Chad, según su petición expresa. Foto en `public/img/embajadores/ibrahim-moussa.webp`.
+- Nueva página de wiki: [[Programa_Embajadores]].
